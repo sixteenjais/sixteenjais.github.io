@@ -225,14 +225,12 @@
 
   <main>
     <ul id="repos" class="repo-grid">
-      <li class="status-msg">Henter projekter fra GitHub...</li>
+      <li class="status-msg">Henter projekter...</li>
     </ul>
   </main>
 
   <script>
-    const username = 'sixteenjais'; // <-- Ret til dit eksakte GitHub-brugernavn
-    const CACHE_KEY = `gh_repos_${username}`;
-    const CACHE_TIME = 30 * 60 * 1000; // Husker projekterne i 30 minutter
+    const username = 'sixteenjais'; // <-- RET DENNE LINJE TIL DIT GITHUB-BRUGERNAVN
 
     const langColors = {
       JavaScript: '#f1e05a',
@@ -319,26 +317,9 @@
     });
 
     function loadRepos() {
-      // 1. Tjek om vi allerede har gemt projekterne inden for de sidste 30 min.
-      const cached = localStorage.getItem(CACHE_KEY);
-      if (cached) {
-        const { timestamp, data } = JSON.parse(cached);
-        if (Date.now() - timestamp < CACHE_TIME) {
-          allRepos = data;
-          renderRepos(allRepos);
-          return;
-        }
-      }
-
-      // 2. Ellers hent friske data fra GitHub
-      fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=100`)
+      fetch('./repos.json')
         .then(response => {
-          if (response.status === 403) {
-            throw new Error('RATE_LIMIT');
-          }
-          if (!response.ok) {
-            throw new Error('NOT_FOUND');
-          }
+          if (!response.ok) throw new Error('Kunne ikke indlæse repos.json');
           return response.json();
         })
         .then(repos => {
@@ -346,25 +327,10 @@
             !repo.fork &&
             repo.name.toLowerCase() !== `${username.toLowerCase()}.github.io`
           );
-          // Gem i browserens hukommelse
-          localStorage.setItem(CACHE_KEY, JSON.stringify({
-            timestamp: Date.now(),
-            data: allRepos
-          }));
           renderRepos(allRepos);
         })
-        .catch(err => {
-          // Hvis vi rammer 403, men har en ældre gemt kopi, viser vi den i stedet for en fejl
-          if (cached) {
-            allRepos = JSON.parse(cached).data;
-            renderRepos(allRepos);
-            return;
-          }
-          if (err.message === 'RATE_LIMIT') {
-            listEl.innerHTML = '<li class="status-msg">GitHubs midlertidige grænse for opslag er nået. Prøv igen om et øjeblik (eller skift til mobildata for at teste med det samme).</li>';
-          } else {
-            listEl.innerHTML = '<li class="status-msg">Kunne ikke hente projekter. Tjek om brugernavnet er stavet rigtigt.</li>';
-          }
+        .catch(() => {
+          listEl.innerHTML = '<li class="status-msg">Kunne ikke hente projekter fra repos.json. Tjek at filen er oprettet under Actions.</li>';
         });
     }
 
